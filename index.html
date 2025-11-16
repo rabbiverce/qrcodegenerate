@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart QR Code Generator</title>
+<style>
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 100vh;
+  background: #121212;
+  color: #fff;
+  font-family: sans-serif;
+  padding: 20px;
+}
+h1 {
+  margin-bottom: 20px;
+  font-size: 2rem;
+  text-align: center;
+}
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  width: 100%;
+  max-width: 400px;
+}
+input, select {
+  padding: 10px;
+  border: none;
+  border-radius: 5px;
+  font-size: 16px;
+  outline: none;
+}
+input[type=text], #wifiInputs input, #wifiInputs select {
+  width: 100%;
+}
+input[type=number] {
+  width: 70px;
+}
+button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 5px;
+  background: #0f0;
+  color: #111;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.3s;
+}
+button:hover {
+  background: #0c0;
+}
+#qrcode {
+  margin-top: 20px;
+  padding: 20px;
+  background: #fff;
+  border-radius: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+}
+.options {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+.options label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+}
+input[type="color"] {
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.icon-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+.icon-center img {
+  width: 70%;
+  height: 70%;
+}
+#wifiInputs {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+</style>
+</head>
+<body>
+<h1>QR Code Generator</h1>
+
+<h4><a href="https://the-bad-guys-two.kesug.com">-rabbi</a></h4>
+<div class="container">
+  <select id="type">
+    <option value="text">Text/URL</option>
+    <option value="social">Social Media</option>
+    <option value="wifi">WiFi</option>
+  </select>
+  <input type="text" id="text" placeholder="Enter text or URL">
+  <div id="wifiInputs">
+    <input type="text" id="ssid" placeholder="WiFi SSID">
+    <input type="text" id="password" placeholder="WiFi Password">
+    <select id="encryption">
+      <option value="WPA">WPA/WPA2</option>
+      <option value="WEP">WEP</option>
+      <option value="nopass">No Password</option>
+    </select>
+  </div>
+  <div class="options">
+    <label>Size <input type="number" id="size" value="250" min="100" max="500"></label>
+    <label>Color <input type="color" id="color" value="#000000"></label>
+    <label>Background <input type="color" id="bgcolor" value="#ffffff"></label>
+  </div>
+  <button id="generate">Generate QR Code</button>
+  <button id="download">Download QR Code</button>
+  <div id="qrcode"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+<script>
+const typeSelect = document.getElementById('type');
+const input = document.getElementById('text');
+const btn = document.getElementById('generate');
+const downloadBtn = document.getElementById('download');
+const qrDiv = document.getElementById('qrcode');
+const sizeInput = document.getElementById('size');
+const colorInput = document.getElementById('color');
+const bgInput = document.getElementById('bgcolor');
+const wifiInputs = document.getElementById('wifiInputs');
+const ssidInput = document.getElementById('ssid');
+const passInput = document.getElementById('password');
+const encInput = document.getElementById('encryption');
+let lastCanvas = null;
+
+const defaultIcons = {
+  facebook: "https://cdn-icons-png.flaticon.com/512/145/145802.png",
+  instagram: "https://cdn-icons-png.flaticon.com/512/174/174855.png",
+  twitter: "https://cdn-icons-png.flaticon.com/512/733/733579.png",
+  youtube: "https://cdn-icons-png.flaticon.com/512/1384/1384060.png",
+  linkedin: "https://img.icons8.com/fluency/96/linkedin.png",
+  default: "https://cdn-icons-png.flaticon.com/512/25/25231.png"
+};
+
+typeSelect.addEventListener('change', () => {
+  if (typeSelect.value === 'wifi') {
+    wifiInputs.style.display = 'flex';
+    input.style.display = 'none';
+  } else {
+    wifiInputs.style.display = 'none';
+    input.style.display = 'block';
+  }
+});
+
+function detectIcon(url) {
+  if (url.includes("facebook.com")) return defaultIcons.facebook;
+  if (url.includes("instagram.com")) return defaultIcons.instagram;
+  if (url.includes("twitter.com")) return defaultIcons.twitter;
+  if (url.includes("youtube.com")) return defaultIcons.youtube;
+  if (url.includes("linkedin.com")) return defaultIcons.linkedin;
+  return defaultIcons.default;
+}
+
+btn.addEventListener('click', () => {
+  qrDiv.innerHTML = '';
+  let qrText = '';
+  let iconURL = defaultIcons.default;
+
+  if (typeSelect.value === 'text' || typeSelect.value === 'social') {
+    qrText = input.value.trim();
+    iconURL = detectIcon(qrText);
+  } else if (typeSelect.value === 'wifi') {
+    const ssid = ssidInput.value.trim();
+    const enc = encInput.value;
+    const pass = enc === 'nopass' ? '' : passInput.value.trim();
+    qrText = `WIFI:T:${enc};S:${ssid};P:${pass};;`;
+  }
+
+  if (!qrText) {
+    alert("Please enter valid input!");
+    return;
+  }
+
+  const qrSize = parseInt(sizeInput.value);
+  QRCode.toCanvas(qrText, {
+    width: qrSize,
+    color: { dark: colorInput.value, light: bgInput.value },
+    errorCorrectionLevel: 'H'
+  }, function(err, canvas) {
+    if (err) console.error(err);
+    lastCanvas = canvas;
+    qrDiv.appendChild(canvas);
+
+    const iconDiv = document.createElement('div');
+    iconDiv.className = 'icon-center';
+    const iconSize = qrSize * 0.2;
+    iconDiv.style.width = iconDiv.style.height = iconSize + 'px';
+    const img = document.createElement('img');
+    img.src = iconURL;
+    iconDiv.appendChild(img);
+    qrDiv.appendChild(iconDiv);
+  });
+});
+
+downloadBtn.addEventListener('click', () => {
+  if (lastCanvas) {
+    const link = document.createElement('a');
+    link.href = lastCanvas.toDataURL('image/png');
+    link.download = 'qrcode.png';
+    link.click();
+  }
+});
+</script>
+</body>
+</html>
